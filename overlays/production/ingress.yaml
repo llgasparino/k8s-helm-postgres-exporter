@@ -1,0 +1,32 @@
+# overlays/production/ingress.yaml
+
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  namespace: monitoring # Deve ser o mesmo namespace do Helm
+  name: ingress-postgres-exporter
+  annotations:
+    # --- Configurações do AWS Load Balancer Controller ---
+    kubernetes.io/ingress.class: alb
+    alb.ingress.kubernetes.io/scheme: internal 
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/group.name: "monitoring-load-balancers" # Nome do grupo de LBs
+
+    # --- [!] AÇÃO NECESSÁRIA: Preencha seus valores ---
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80},{"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/subnets: <SUAS_SUBNETS_PUBLICAS_OU_PRIVADAS_AQUI> # ex: subnet-abc,subnet-xyz
+    alb.ingress.kubernetes.io/certificate-arn: <O_ARN_DO_SEU_CERTIFICADO_ACM_AQUI>
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-2016-08
+spec:
+  rules:
+    - host: <SEU_HOSTNAME_AQUI> # ex: postgresexporter.minhaempresa.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                # Este é o nome padrão do serviço do Helm Chart
+                name: postgres-exporter-prometheus-postgres-exporter
+                port:
+                  number: 9187

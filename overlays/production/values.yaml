@@ -1,0 +1,31 @@
+# overlays/production/values.yaml
+
+# Desabilita o Ingress do Helm Chart
+ingress:
+  enabled: false
+
+# Garante que o serviço seja NodePort (necessário para o ALB Ingress)
+service:
+  type: NodePort
+  port: 9187
+  targetPort: 9187
+
+config:
+  # [!] AÇÃO NECESSÁRIA: Preencha seus valores aqui
+  datasource:
+    host: "<SEU_ENDPOINT_DO_RDS_POSTGRES_AQUI>"
+    user: "postgres_exporter"
+    password: "" # <-- Será injetado pela pipeline
+    port: "5432"
+    database: "<NOME_DO_SEU_BANCO_AQUI>"
+    sslmode: disable
+    excludeDatabases: "rdsadmin"
+
+  # Otimizações: Desabilita coletores desnecessários
+  disableDefaultMetrics: false
+  disableSettingsMetrics: false
+  extraArgs:
+    - --no-collector.replication
+    - --no-collector.replication_slot
+    - --no-collector.wal
+    - "--exclude-databases=rdsadmin"

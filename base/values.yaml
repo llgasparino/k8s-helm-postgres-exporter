@@ -1,0 +1,28 @@
+# base/values.yaml
+# Configurações PADRÃO para todos os clusters.
+
+# Configurações de recursos padrão para garantir a estabilidade.
+resources:
+  requests:
+    cpu: "100m"
+    memory: "128Mi"
+  limits:
+    cpu: "250m"
+    memory: "256Mi"
+
+# Adiciona a anotação para que o Prometheus descubra este serviço.
+# A porta padrão do postgres-exporter é a 9187.
+service:
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "9187"
+
+# Por padrão, o Ingress está desabilitado no Helm.
+# Nós o criaremos com um arquivo .yaml separado, via `kubectl apply`.
+ingress:
+  enabled: false
+
+# O chart do postgres-exporter não cria um Secret por padrão,
+# ele injeta a senha como variável de ambiente no pod.
+secret:
+  enabled: false

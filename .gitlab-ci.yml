@@ -1,0 +1,54 @@
+# .gitlab-ci.yml
+
+stages:
+  - deploy
+
+# Template de deploy genérico
+.deploy_template: &deploy_definition
+  stage: deploy
+  image: alpine/k8s:1.28.2
+  tags: [kubernetes-runner] # Tag genérica para um runner com kubectl/helm
+  
+  before_script:
+    - echo "Conectando ao cluster $CLUSTER_NAME via agente $AGENT_CONTEXT..."
+    - kubectl config use-context $AGENT_CONTEXT
+    - helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+    - helm repo update
+  
+  script:
+    - echo "🚀 Fazendo deploy/upgrade do postgres-exporter via Helm..."
+    - |
+      helm upgrade --install postgres-exporter prometheus-community/prometheus-postgres-exporter \
+        --namespace monitoring \
+        --create-namespace \
+        -f ./base/values.yaml \
+        -f ./overlays/$CLUSTER_NAME/values.yaml \
+        --set-string config.datasource.password="$DB_PASSWORD" # <-- Injeta apenas a senha
+
+    - echo "🔌 Aplicando o manifesto do Ingress separadamente..."
+    - kubectl apply -f ./overlays/$CLUSTER_NAME/ingress.yaml
+  
+  when: manual
+
+# --- Jobs de Deploy por Ambiente ---
+
+deploy:production:
+  <<: *deploy_definition
+  variables:
+    CLUSTER_NAME: "production" # Corresponde à pasta em 'overlays/'
+    
+    # --- [!] AÇÃO NECESSÁRIA: Configure estes segredos no GitLab ---
+    
+    # Caminho para o agente do GitLab instalado no cluster
+    AGENT_CONTEXT: "caminho/do/projeto:nome-do-agent" 
+    
+    # Variável de CI/CD (Protected, Masked) contendo a senha
+    DB_PASSWORD: "$DB_PASSWORD_PROD"
+
+# Para adicionar um novo ambiente (ex: staging), basta copiar o job:
+# deploy:staging:
+#   <<: *deploy_definition
+#   variables:
+#     CLUSTER_NAME: "staging"
+#     AGENT_CONTEXT: "caminho/do/projeto:nome-do-agent-staging" 
+#     DB_PASSWORD: "$DB_PASSWORD_STG"
